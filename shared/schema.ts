@@ -25,6 +25,18 @@ export const applicants = sqliteTable("applicants", {
   portfolioUrl: text("portfolio_url"),
   resumeFilename: text("resume_filename"),
   resumePath: text("resume_path"),
+  status: text("status").notNull().default("new"),
+  updatedAt: text("updated_at").default(sql`(datetime('now'))`),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+});
+
+export const statusHistory = sqliteTable("status_history", {
+  id: text("id").primaryKey().default(sql`(lower(hex(randomblob(16))))`),
+  applicantId: text("applicant_id").notNull().references(() => applicants.id),
+  previousStatus: text("previous_status"),
+  newStatus: text("new_status").notNull(),
+  changedBy: text("changed_by").notNull().references(() => users.id),
+  notes: text("notes"),
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
 
@@ -32,10 +44,21 @@ export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
 });
 
+export const applicantStatusEnum = z.enum([
+  "new",
+  "reviewing", 
+  "interview_scheduled",
+  "interview_completed",
+  "hired",
+  "rejected"
+]);
+
 export const insertApplicantSchema = createInsertSchema(applicants)
   .omit({
     id: true,
     createdAt: true,
+    updatedAt: true,
+    status: true,
   })
   .extend({
     fullName: z.string().min(2, "Full name must be at least 2 characters"),
@@ -48,7 +71,20 @@ export const insertApplicantSchema = createInsertSchema(applicants)
     portfolioUrl: z.string().url("Please enter a valid URL").optional().or(z.literal("")),
   });
 
+export const insertStatusHistorySchema = createInsertSchema(statusHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const updateApplicantStatusSchema = z.object({
+  status: applicantStatusEnum,
+  notes: z.string().optional(),
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertApplicant = z.infer<typeof insertApplicantSchema>;
 export type Applicant = typeof applicants.$inferSelect;
+export type InsertStatusHistory = z.infer<typeof insertStatusHistorySchema>;
+export type StatusHistory = typeof statusHistory.$inferSelect;
+export type ApplicantStatus = z.infer<typeof applicantStatusEnum>;

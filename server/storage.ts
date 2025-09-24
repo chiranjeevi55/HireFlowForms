@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { eq, like, and, or } from "drizzle-orm";
-import { type User, type InsertUser, type Applicant, type InsertApplicant, users, applicants } from "@shared/schema";
+import { type User, type InsertUser, type Applicant, type InsertApplicant, type StatusHistory, type InsertStatusHistory, users, applicants, statusHistory } from "@shared/schema";
 import { randomUUID } from "crypto";
 import path from "path";
 import fs from "fs";
@@ -24,8 +24,11 @@ export interface IStorage {
     location?: string;
     experience?: string;
     techStack?: string;
+    status?: string;
   }): Promise<Applicant[]>;
   getApplicantById(id: string): Promise<Applicant | undefined>;
+  updateApplicantStatus(id: string, status: string, changedBy: string, notes?: string): Promise<boolean>;
+  getStatusHistory(applicantId: string): Promise<StatusHistory[]>;
 }
 
 class SQLiteStorage implements IStorage {
@@ -61,7 +64,23 @@ class SQLiteStorage implements IStorage {
         portfolio_url TEXT,
         resume_filename TEXT,
         resume_path TEXT,
+        status TEXT NOT NULL DEFAULT 'new',
+        updated_at TEXT DEFAULT (datetime('now')),
         created_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS status_history (
+        id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+        applicant_id TEXT NOT NULL,
+        previous_status TEXT,
+        new_status TEXT NOT NULL,
+        changed_by TEXT NOT NULL,
+        notes TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (applicant_id) REFERENCES applicants (id),
+        FOREIGN KEY (changed_by) REFERENCES users (id)
       );
     `);
 
@@ -98,6 +117,8 @@ class SQLiteStorage implements IStorage {
     const applicant: Applicant = { 
       ...insertApplicant,
       id,
+      status: "new",
+      updatedAt: now,
       createdAt: now,
       degree: insertApplicant.degree || null,
       university: insertApplicant.university || null,
@@ -116,6 +137,7 @@ class SQLiteStorage implements IStorage {
     location?: string;
     experience?: string;
     techStack?: string;
+    status?: string;
   }): Promise<Applicant[]> {
     let query = this.drizzleDb.select().from(applicants);
     
@@ -143,6 +165,10 @@ class SQLiteStorage implements IStorage {
       conditions.push(like(applicants.techStack, `%${filters.techStack}%`));
     }
     
+    if (filters?.status) {
+      conditions.push(eq(applicants.status, filters.status));
+    }
+    
     if (conditions.length > 0) {
       query = query.where(and(...conditions)) as any;
     }
@@ -152,6 +178,53 @@ class SQLiteStorage implements IStorage {
 
   async getApplicantById(id: string): Promise<Applicant | undefined> {
     const result = this.drizzleDb.select().from(applicants).where(eq(applicants.id, id)).get();
+    return result;
+  }
+
+  async updateApplicantStatus(id: string, status: string, changedBy: string, notes?: string): Promise<boolean> {
+    try {
+      // Get current applicant to get previous status
+      const currentApplicant = await this.getApplicantById(id);
+      if (!currentApplicant) {
+        return false;
+      }
+
+      const now = new Date().toISOString();
+      
+      // Update applicant status
+      this.drizzleDb
+        .update(applicants)
+        .set({ status, updatedAt: now })
+        .where(eq(applicants.id, id))
+        .run();
+
+      // Add status history record
+      const historyId = randomUUID();
+      const statusHistoryRecord: StatusHistory = {
+        id: historyId,
+        applicantId: id,
+        previousStatus: currentApplicant.status,
+        newStatus: status,
+        changedBy: changedBy,
+        notes: notes || null,
+        createdAt: now,
+      };
+
+      this.drizzleDb.insert(statusHistory).values(statusHistoryRecord).run();
+      return true;
+    } catch (error) {
+      console.error("Error updating applicant status:", error);
+      return false;
+    }
+  }
+
+  async getStatusHistory(applicantId: string): Promise<StatusHistory[]> {
+    const result = this.drizzleDb
+      .select()
+      .from(statusHistory)
+      .where(eq(statusHistory.applicantId, applicantId))
+      .orderBy(statusHistory.createdAt)
+      .all();
     return result;
   }
 }

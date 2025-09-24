@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { 
   Users, 
@@ -22,7 +24,10 @@ import {
   RotateCcw,
   LogOut,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Edit,
+  Check,
+  X
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { type Applicant } from "@shared/schema";
@@ -32,6 +37,7 @@ interface Filters {
   location: string;
   experience: string;
   techStack: string;
+  status: string;
 }
 
 const experienceColors = {
@@ -41,6 +47,24 @@ const experienceColors = {
   "6-8": "bg-green-100 text-green-800",
   "9-12": "bg-green-100 text-green-800",
   "13+": "bg-purple-100 text-purple-800",
+};
+
+const statusColors = {
+  "new": "bg-blue-100 text-blue-800",
+  "reviewing": "bg-yellow-100 text-yellow-800",
+  "interview_scheduled": "bg-purple-100 text-purple-800",
+  "interview_completed": "bg-orange-100 text-orange-800",
+  "hired": "bg-green-100 text-green-800",
+  "rejected": "bg-red-100 text-red-800",
+};
+
+const statusLabels = {
+  "new": "New",
+  "reviewing": "Reviewing",
+  "interview_scheduled": "Interview Scheduled", 
+  "interview_completed": "Interview Completed",
+  "hired": "Hired",
+  "rejected": "Rejected",
 };
 
 const countries = [
@@ -64,12 +88,22 @@ const techOptions = [
   "Python", "React", "JavaScript", "Java", "Node.js", "TypeScript", "AWS", "Docker"
 ];
 
+const statusOptions = [
+  { value: "new", label: "New" },
+  { value: "reviewing", label: "Reviewing" },
+  { value: "interview_scheduled", label: "Interview Scheduled" },
+  { value: "interview_completed", label: "Interview Completed" },
+  { value: "hired", label: "Hired" },
+  { value: "rejected", label: "Rejected" },
+];
+
 export default function Dashboard() {
   const [filters, setFilters] = useState<Filters>({
     search: "",
     location: "",
     experience: "",
     techStack: "",
+    status: "",
   });
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -114,7 +148,9 @@ export default function Dashboard() {
   });
 
   const handleFilterChange = (key: keyof Filters, value: string) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
+    // Convert "all" back to empty string for the filter
+    const filterValue = value === "all" ? "" : value;
+    setFilters(prev => ({ ...prev, [key]: filterValue }));
   };
 
   const resetFilters = () => {
@@ -123,8 +159,33 @@ export default function Dashboard() {
       location: "",
       experience: "",
       techStack: "",
+      status: "",
     });
   };
+
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ id, status, notes }: { id: string; status: string; notes?: string }) => {
+      const response = await apiRequest("PATCH", `/api/applications/${id}/status`, {
+        status,
+        notes
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/applications"] });
+      toast({
+        title: "Status Updated",
+        description: "Applicant status has been updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Update Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const downloadResume = async (id: string, filename: string) => {
     try {
@@ -178,14 +239,14 @@ export default function Dashboard() {
     },
     { 
       icon: UserCheck, 
-      value: Math.floor(applications.length * 0.18), 
+      value: applications.filter((app: Applicant) => app.status === "reviewing").length, 
       label: "Under Review", 
       color: "bg-green-50 text-green-600" 
     },
     { 
       icon: Clock, 
-      value: Math.floor(applications.length * 0.06), 
-      label: "Pending Interview", 
+      value: applications.filter((app: Applicant) => app.status === "interview_scheduled").length, 
+      label: "Interview Scheduled", 
       color: "bg-yellow-50 text-yellow-600" 
     },
     { 
@@ -198,7 +259,7 @@ export default function Dashboard() {
         return diffDays <= 7;
       }).length, 
       label: "This Week", 
-      color: "bg-red-50 text-red-600" 
+      color: "bg-purple-50 text-purple-600" 
     },
   ];
 
@@ -256,7 +317,7 @@ export default function Dashboard() {
         <Card className="mb-6">
           <CardContent className="p-6">
             <h3 className="text-lg font-semibold mb-4">Filter Applications</h3>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
               <div>
                 <Label htmlFor="search">Search</Label>
                 <Input
@@ -275,7 +336,7 @@ export default function Dashboard() {
                     <SelectValue placeholder="All Locations" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Locations</SelectItem>
+                    <SelectItem value="all">All Locations</SelectItem>
                     {countries.map((country) => (
                       <SelectItem key={country.value} value={country.value}>
                         {country.label}
@@ -292,7 +353,7 @@ export default function Dashboard() {
                     <SelectValue placeholder="All Levels" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Levels</SelectItem>
+                    <SelectItem value="all">All Levels</SelectItem>
                     {experienceLevels.map((level) => (
                       <SelectItem key={level.value} value={level.value}>
                         {level.label}
@@ -309,10 +370,27 @@ export default function Dashboard() {
                     <SelectValue placeholder="All Technologies" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Technologies</SelectItem>
+                    <SelectItem value="all">All Technologies</SelectItem>
                     {techOptions.map((tech) => (
                       <SelectItem key={tech.toLowerCase()} value={tech.toLowerCase()}>
                         {tech}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="status">Status</Label>
+                <Select value={filters.status || "all"} onValueChange={(value) => handleFilterChange("status", value)}>
+                  <SelectTrigger data-testid="select-status">
+                    <SelectValue placeholder="All Statuses" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    {statusOptions.map((status) => (
+                      <SelectItem key={status.value} value={status.value}>
+                        {status.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -358,6 +436,7 @@ export default function Dashboard() {
                       <TableHead>Location</TableHead>
                       <TableHead>Experience</TableHead>
                       <TableHead>Tech Stack</TableHead>
+                      <TableHead>Status</TableHead>
                       <TableHead>Applied</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
@@ -407,6 +486,14 @@ export default function Dashboard() {
                               )}
                             </div>
                           </TableCell>
+                          <TableCell>
+                            <Badge 
+                              className={statusColors[application.status as keyof typeof statusColors] || "bg-gray-100 text-gray-800"}
+                              data-testid={`badge-status-${application.id}`}
+                            >
+                              {statusLabels[application.status as keyof typeof statusLabels] || application.status}
+                            </Badge>
+                          </TableCell>
                           <TableCell className="text-sm text-muted-foreground" data-testid={`text-applied-${application.id}`}>
                             {formatDate(application.createdAt || "")}
                           </TableCell>
@@ -425,12 +512,12 @@ export default function Dashboard() {
                                   <Download className="h-4 w-4" />
                                 </Button>
                               )}
-                              <Button variant="ghost" size="sm" data-testid={`button-schedule-${application.id}`}>
-                                <CalendarPlus className="h-4 w-4" />
-                              </Button>
-                              <Button variant="ghost" size="sm" data-testid={`button-reject-${application.id}`}>
-                                <XCircle className="h-4 w-4" />
-                              </Button>
+                              <StatusUpdateDialog 
+                                applicant={application}
+                                onStatusUpdate={(status, notes) => 
+                                  updateStatusMutation.mutate({ id: application.id, status, notes })
+                                }
+                              />
                             </div>
                           </TableCell>
                         </TableRow>
@@ -444,5 +531,94 @@ export default function Dashboard() {
         </Card>
       </div>
     </div>
+  );
+}
+
+interface StatusUpdateDialogProps {
+  applicant: Applicant;
+  onStatusUpdate: (status: string, notes?: string) => void;
+}
+
+function StatusUpdateDialog({ applicant, onStatusUpdate }: StatusUpdateDialogProps) {
+  const [selectedStatus, setSelectedStatus] = useState(applicant.status);
+  const [notes, setNotes] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+
+  const handleSubmit = () => {
+    onStatusUpdate(selectedStatus, notes);
+    setIsOpen(false);
+    setNotes("");
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "hired": return <Check className="h-4 w-4 text-green-600" />;
+      case "rejected": return <X className="h-4 w-4 text-red-600" />;
+      case "interview_scheduled": return <CalendarPlus className="h-4 w-4 text-purple-600" />;
+      default: return <Edit className="h-4 w-4 text-blue-600" />;
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="sm" data-testid={`button-status-${applicant.id}`}>
+          <Edit className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Update Application Status</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <p className="text-sm font-medium mb-2">Applicant: {applicant.fullName}</p>
+            <p className="text-sm text-muted-foreground mb-4">Current Status: {statusLabels[applicant.status as keyof typeof statusLabels]}</p>
+          </div>
+          
+          <div>
+            <Label htmlFor="status">New Status</Label>
+            <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {statusOptions.map((status) => (
+                  <SelectItem key={status.value} value={status.value}>
+                    <div className="flex items-center gap-2">
+                      {getStatusIcon(status.value)}
+                      {status.label}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label htmlFor="notes">Notes (optional)</Label>
+            <Textarea
+              id="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add any notes about this status change..."
+              className="min-h-[80px]"
+            />
+          </div>
+
+          <div className="flex justify-end space-x-2">
+            <Button variant="outline" onClick={() => setIsOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSubmit}
+              disabled={selectedStatus === applicant.status}
+            >
+              Update Status
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

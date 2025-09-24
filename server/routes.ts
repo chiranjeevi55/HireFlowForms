@@ -4,7 +4,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { storage } from "./storage";
-import { insertApplicantSchema, insertUserSchema } from "@shared/schema";
+import { insertApplicantSchema, insertUserSchema, updateApplicantStatusSchema } from "@shared/schema";
 import { sendApplicationNotification } from "./services/sendgrid";
 
 // Configure multer for file uploads
@@ -153,13 +153,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all applications (protected)
   app.get("/api/applications", requireAuth, async (req, res) => {
     try {
-      const { search, location, experience, techStack } = req.query;
+      const { search, location, experience, techStack, status } = req.query;
       
       const filters = {
         search: search as string,
         location: location as string,
         experience: experience as string,
         techStack: techStack as string,
+        status: status as string,
       };
 
       const applications = await storage.getApplicants(filters);
@@ -167,6 +168,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Get applications error:", error);
       res.status(500).json({ message: "Failed to fetch applications" });
+    }
+  });
+
+  // Update applicant status (protected)
+  app.patch("/api/applications/:id/status", requireAuth, async (req, res) => {
+    try {
+      const { status, notes } = updateApplicantStatusSchema.parse(req.body);
+      const applicantId = req.params.id;
+      const userId = req.session.userId;
+
+      if (!userId) {
+        return res.status(401).json({ message: "User not authenticated" });
+      }
+
+      const success = await storage.updateApplicantStatus(applicantId, status, userId, notes);
+      
+      if (success) {
+        res.json({ success: true, message: "Status updated successfully" });
+      } else {
+        res.status(404).json({ message: "Applicant not found" });
+      }
+    } catch (error: any) {
+      console.error("Update status error:", error);
+      if (error.issues) {
+        res.status(400).json({ 
+          message: "Validation error", 
+          errors: error.issues.map((issue: any) => ({
+            field: issue.path.join('.'),
+            message: issue.message
+          }))
+        });
+      } else {
+        res.status(500).json({ message: "Failed to update status" });
+      }
+    }
+  });
+
+  // Get status history for an applicant (protected)
+  app.get("/api/applications/:id/status-history", requireAuth, async (req, res) => {
+    try {
+      const history = await storage.getStatusHistory(req.params.id);
+      res.json(history);
+    } catch (error) {
+      console.error("Get status history error:", error);
+      res.status(500).json({ message: "Failed to fetch status history" });
     }
   });
 
