@@ -96,9 +96,15 @@ class SQLiteStorage implements IStorage {
     const id = randomUUID();
     const now = new Date().toISOString();
     const applicant: Applicant = { 
-      ...insertApplicant, 
+      ...insertApplicant,
       id,
-      createdAt: now
+      createdAt: now,
+      degree: insertApplicant.degree || null,
+      university: insertApplicant.university || null,
+      graduationYear: insertApplicant.graduationYear || null,
+      portfolioUrl: insertApplicant.portfolioUrl || null,
+      resumeFilename: insertApplicant.resumeFilename || null,
+      resumePath: insertApplicant.resumePath || null,
     };
     
     this.drizzleDb.insert(applicants).values(applicant).run();
@@ -138,7 +144,7 @@ class SQLiteStorage implements IStorage {
     }
     
     if (conditions.length > 0) {
-      query = query.where(and(...conditions));
+      query = query.where(and(...conditions)) as any;
     }
     
     return query.orderBy(applicants.createdAt).all();
