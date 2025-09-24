@@ -29,7 +29,29 @@ export async function sendEmail(params: EmailParams): Promise<boolean> {
   }
 
   try {
-    await sgMail.send(params);
+    const mailData: any = {
+      to: params.to,
+      from: params.from,
+      subject: params.subject,
+      content: [],
+      attachments: params.attachments || []
+    };
+
+    if (params.text) {
+      mailData.content.push({
+        type: 'text/plain',
+        value: params.text
+      });
+    }
+
+    if (params.html) {
+      mailData.content.push({
+        type: 'text/html',
+        value: params.html
+      });
+    }
+
+    await sgMail.send(mailData);
     console.log('Email sent successfully to:', params.to);
     return true;
   } catch (error) {
