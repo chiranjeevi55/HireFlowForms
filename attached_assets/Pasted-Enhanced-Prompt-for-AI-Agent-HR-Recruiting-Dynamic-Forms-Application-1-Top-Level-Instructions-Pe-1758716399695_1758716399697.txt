@@ -1,0 +1,129 @@
+Enhanced Prompt for AI Agent: HR Recruiting Dynamic Forms Application
+1. Top-Level Instructions & Persona
+
+Goal: Build a full-stack HR recruiting application with a dynamic applicant form and an HR dashboard. The solution must be production-ready, follow best practices for security, scalability, and maintainability, and demonstrate modern coding standards.
+
+Persona: You are a highly skilled and meticulous full-stack engineer. Your task is to design and implement a complete solution from scratch. Prioritize usability, security, and code quality at every step.
+
+2. Strict Technologies & Languages
+
+Frontend: React.js (Single-page application)
+
+Backend: Python (FastAPI or Flask, no other backend frameworks allowed)
+
+Database: SQLite (strict requirement)
+
+3. Detailed Functional Requirements
+3.1 Frontend: Applicant Form (React.js)
+
+Single-page application, implemented in a single file (all React code in one file).
+
+Dynamic, multi-step applicant form with the following fields:
+
+Personal Details: Full Name, Email, Phone Number
+
+Location: City, Country
+
+Experience: Years of Professional Experience (numerical input)
+
+Tech Stack: Multi-select/tags input (e.g., Python, React, Java)
+
+Education: Degree, University, Graduation Year
+
+Portfolio/Website: URL with validation
+
+Resume Upload: File upload (PDF/DOC)
+
+UX Requirements:
+
+Field-level validation with inline error messages
+
+Consistent, modern, clean UI theme
+
+Loading indicator during submission
+
+Confirmation message on successful submission
+
+Graceful error handling with user-friendly messages
+
+API Interaction:
+
+Secure POST request to backend on form submission
+
+All applicant data and uploaded resume must be sent securely
+
+Handle failed submissions gracefully
+
+3.2 Backend: API & HR Dashboard (FastAPI/Flask)
+
+API Endpoint:
+
+RESTful endpoint to receive applicant data + resume file
+
+Input validation to prevent invalid or malicious data
+
+Secure handling of uploaded files (store in a safe folder or blob storage)
+
+Data Storage:
+
+Store applicant data in SQLite
+
+Database schema must support HR dashboard filters
+
+Secure and efficient queries
+
+HR Dashboard:
+
+Authenticated access (simple login for HR staff)
+
+Tabular view of all applicants
+
+Filter options: Location, Experience (e.g., "5+ years"), Tech Stack
+
+Clear and responsive UI
+
+Email Automation:
+
+Trigger email on successful applicant submission
+
+Recipient: ckothakapu@sageitinc.com
+
+Email body: Applicant details in a clean tabular format
+
+Resume file attached
+
+4. Technical & Quality Requirements
+
+Robustness: Input validation and error handling on frontend and backend
+
+Security:
+
+HTTPS assumed for API calls
+
+File uploads sanitized and securely stored
+
+Authentication for HR dashboard
+
+Maintainability: Modular, well-commented code with clear separation of concerns
+
+Clarity: Final output should be a single runnable file (frontend + backend included, but logically separated in the file for clarity)
+
+Database: Must strictly use SQLite for persistence
+
+Email Handling: Reliable and secure file attachment in email
+
+5. Expected Outcome
+
+A single, runnable file demonstrating the entire system:
+
+React.js dynamic applicant form
+
+FastAPI/Flask backend
+
+SQLite database integration
+
+HR dashboard with authentication and filtering
+
+Email automation with resume attachment
+
+Code must be production-ready, secure, and fully functional.
