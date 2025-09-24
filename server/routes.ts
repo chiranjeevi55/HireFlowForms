@@ -183,7 +183,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Resume file not found on disk" });
       }
 
-      res.download(applicant.resumePath, applicant.resumeFilename);
+      res.download(applicant.resumePath, applicant.resumeFilename || "resume.pdf");
     } catch (error) {
       console.error("Resume download error:", error);
       res.status(500).json({ message: "Failed to download resume" });
