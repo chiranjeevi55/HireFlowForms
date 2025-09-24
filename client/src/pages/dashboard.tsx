@@ -190,7 +190,7 @@ export default function Dashboard() {
     },
     { 
       icon: UserX, 
-      value: applications.filter(app => {
+      value: applications.filter((app: Applicant) => {
         const date = new Date(app.createdAt || "");
         const now = new Date();
         const diffTime = now.getTime() - date.getTime();
@@ -214,7 +214,7 @@ export default function Dashboard() {
             </div>
             <div className="flex items-center space-x-4">
               <div className="text-sm text-muted-foreground">
-                Welcome, <span className="font-medium text-foreground">{user?.user?.username}</span>
+                Welcome, <span className="font-medium text-foreground">{(user as any)?.user?.username}</span>
               </div>
               <Button
                 variant="ghost"
